@@ -7,11 +7,16 @@ flowchart LR
     Website[Website backend] --> Intake[Opt-in authenticated intake API]
     Email[IMAP attachments] --> Connectors[Input connectors]
     Folder[Watched folder] --> Connectors
+    Layr[PrintByLayr paid production tickets] --> Production[Scoped production connector]
     UI[Local desktop UI] --> Core[Job and production service]
     Intake --> Core
     Connectors --> Core
+    Production --> Core
     Core --> Preparation[Preparation and artifact validation]
     Preparation --> Slicer[Installed slicer and exported profiles]
+    Preparation --> Proof[Source, profile and complete raster proofs]
+    Proof --> Outbox[Durable preparation receipts]
+    Outbox --> Layr
     Core --> Adapters[Printer adapters]
     Adapters --> Printers[Configured LAN printers]
     Printers --> Telemetry[Identified printer status]
@@ -28,9 +33,9 @@ flowchart LR
 | `src/desktop/` | Electron window lifecycle, sandboxed preload bridge, native file/folder selection, Windows account credential encryption |
 | `src/server.js` | Authenticated loopback administration API, optional separate website intake listener, printer polling and connector lifecycle |
 | `src/core/` | Persistent jobs/printers/settings, submission identities, dispatch/run state machine, production quantities, atomic storage and profile lock |
-| `src/connectors/` | Stable-file monitoring and read-only IMAP attachment ingestion with persistent checkpoints |
-| `src/slicing/` | Prepared-file inspection, configured slicer invocation, output checks, hashes and target-printer binding |
-| `src/adapters/` | Explicit registry of OctoPrint, Moonraker, Bambu LAN and standalone Duet protocol implementations |
+| `src/connectors/` | Folder/IMAP intake, legacy PrintByLayr OAuth, scoped paid-ticket import, durable production outbox and exact operation replay |
+| `src/slicing/` | Prepared-file inspection, units/sizing, independent CAD transfer, exact mesh repair, native SLA preparation, controlled hollow references, full raster/plate verification and provider hashes |
+| `src/adapters/` | Explicit registry of OctoPrint, Moonraker, Bambu LAN, standalone Duet and ELEGOO SDCP protocol implementations |
 | `src/renderer/` | Overview, job workflow, fleet connections, inputs and settings UI |
 
 Adapters expose normalized status plus upload/start/pause/resume/cancel capabilities. Protocol-specific credentials and request formats stay within their implementations. Adding another printer protocol requires a reviewed source adapter and tests; QuickPrint does not execute plugin code received from printers or imported files. Reachability or a nominal model name does not establish capability.
@@ -43,7 +48,33 @@ A submission groups one or more files; each file creates one job. A job retains 
 
 Dispatch serializes access to the job and printer. It checks the prepared artifact and fresh idle telemetry, persists upload/start intent, then invokes the adapter. A failed upload before any start can return to ready. A start with an ambiguous result becomes an operator hold instead of being resent automatically.
 
-Telemetry is associated with QuickPrint's own remote file/run identity. An unrelated print or an idle snapshot cannot silently complete a QuickPrint job. Printer completion and production acceptance remain separate. One run can contribute at most one accepted file-copy, and another run requires another explicit start. The job is complete only when accepted quantity satisfies its requested quantity.
+Telemetry is associated with QuickPrint's own remote file/run identity. An unrelated print or an idle snapshot cannot silently complete a QuickPrint job. Printer completion and production acceptance remain separate. In the generic filament flow, one run can contribute at most one accepted file-copy, and another run requires another explicit start. The job is complete only when accepted quantity satisfies its requested quantity.
+
+Paid resin production uses a separate quantity model. One verified native source
+instance can represent one ordered unit after explicit review. A proven plate
+contains `modelCopiesPerRun` instances; each separately authorized run contributes
+an operator-confirmed printed count bounded by that plate and the portal's
+remaining target. A smaller remainder requires a smaller artifact and fresh
+receipt/approval. Printed counts grant no washing, curing, inspection or QC credit.
+Original-target and studio-authorized replacement cycles retain separate target
+progress and lifetime totals. See [qualified resin production](RESIN-PRODUCTION.md).
+
+Resin preparation shares provider executables across up to 32 named profile
+slots while retaining each slot's reviewed printer, material, exposure, motion,
+support and orientation settings. Profile edits create managed copies and change
+the fingerprint used by receipts and qualification. Measurement, sizing, exact
+repair, CAD preparation, hollow review, slicing, download, evidence sync and
+production actions are callable through the authenticated loopback API. The
+desktop uses those same routes; physical starts still require their separate
+current authority and per-run confirmation.
+
+The controlled hollow path freezes three native role inputs and its resolution
+and resource policy before model export. It executes configured provider bytes
+under the Windows job guard, verifies the body and unmasked final material,
+and requires exact audit replay. Optional plates reproduce that verified hollow
+reference. Source/profile/tool/file changes invalidate cached verification;
+restart reconstructs it. Failed or inconclusive proofs produce held diagnostics
+and cannot become preparation receipts. See [the hollow API and proof contract](RESIN-HOLLOW-WORKFLOW.md).
 
 State is stored in versioned JSON under the supplied data directory with atomic replacement and a single-service lock. Original and prepared artifacts live in per-job folders. Connector checkpoints are separate atomic files within the same data directory. After restart, interrupted preparations and active/uncertain runs are brought back to a reviewable state rather than automatically dispatched.
 
