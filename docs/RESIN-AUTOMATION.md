@@ -17,6 +17,9 @@ private-source test setup and deployment boundary.
 
 ## Working connection path
 
+For a client without desktop interaction, use the
+[HTTP sequence, long-request client and recovery rules](RESIN-HTTP-AUTOMATION.md).
+
 1. Deploy and configure the reviewed portal production API before connecting a
    live studio. In QuickPrint, open **Inputs -> Connect PrintByLayr -> Use machine
    API**, enter the HTTPS portal origin and separately scoped production machine

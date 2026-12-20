@@ -168,6 +168,10 @@ async function startServer(options = {}) {
   app.post('/api/printers/:id/test', async (req, res) => res.json(await service.testPrinter(req.params.id)));
   app.post('/api/jobs/:id/prepare', async (req, res) => res.json(await service.prepareJob(req.params.id, req.body.printerId)));
   app.post('/api/jobs/:id/resin/preprocess', async (req, res) => res.json(await service.preprocessResinJob(req.params.id, req.body)));
+  app.get('/api/jobs/:id/resin/preparation', (req, res) => {
+    if (req.body !== undefined || Number(req.headers['content-length'] || 0) > 0 || req.headers['transfer-encoding'] !== undefined || Object.keys(req.query).length) throw fail('Preparation inspection accepts no query values or request body.', 400, 'INVALID_RESIN_PREPARATION_REQUEST');
+    res.json(service.inspectResinPreparation(req.params.id));
+  });
   app.post('/api/jobs/:id/resin/slice', async (req, res) => res.json(await service.sliceResinJob(req.params.id, req.body)));
   app.get('/api/jobs/:id/resin/slice/download', async (req, res) => {
     const artifact = await service.getResinSliceDownload(req.params.id);
@@ -176,6 +180,10 @@ async function startServer(options = {}) {
     res.attachment(artifact.fileName).type('application/octet-stream').send(bytes);
   });
   app.get('/api/resin/satellite', async (req, res) => res.json(await (options.satellite || require('./slicing/satellite')).inspectInstallation()));
+  app.get('/api/resin/profile', async (req, res) => {
+    if (req.body !== undefined || Number(req.headers['content-length'] || 0) > 0 || req.headers['transfer-encoding'] !== undefined || Object.keys(req.query).some(key => key !== 'profileSlotId') || (req.query.profileSlotId !== undefined && typeof req.query.profileSlotId !== 'string')) throw fail('Profile inspection accepts one optional profileSlotId query value and no request body.', 400, 'RESIN_PROFILE_SLOT_INVALID');
+    res.json(await service.inspectResinProfile(req.query));
+  });
   app.get('/api/resin/profiles/:id', async (req, res) => res.json(await service.getResinProfileSlot(req.params.id)));
   app.put('/api/resin/profiles/:id', async (req, res) => res.json(await service.customizeResinProfileSlot(req.params.id, req.body)));
   app.post('/api/jobs/:id/dispatch', async (req, res) => res.json(await service.dispatchJob(req.params.id, req.body.printerId, { confirmed: req.body.confirmed === true })));

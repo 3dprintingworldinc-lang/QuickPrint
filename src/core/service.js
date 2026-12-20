@@ -569,6 +569,17 @@ class QuickPrintService extends EventEmitter {
     }
   }
 
+  inspectResinPreparation(id) {
+    this._assertReady();
+    const job = this._job(id);
+    if (job.technology !== 'resin') throw error(409, 'Select an imported resin production ticket.', 'RESIN_TICKET_REQUIRED');
+    const active = this._preparations.has(id), controller = this._preparations.get(id);
+    // Stored review status or an older slice cannot establish live queue activity.
+    return { jobId: job.id, status: job.status, updatedAt: job.updatedAt, preparation: {
+      active, queued: active && this._pendingPreparations.has(id), cancellationRequested: active && controller.signal.aborted,
+    } };
+  }
+
   async _queueResinPreparation(id, keys, operation) {
     this._assertReady();
     const job = this._job(id);
@@ -1552,6 +1563,35 @@ class QuickPrintService extends EventEmitter {
       const loaded = await require('../slicing/resin-engine').loadProfile(slot.profilePath);
       if (JSON.stringify(this._resinProfileSlot(id)) !== JSON.stringify(slot)) throw error(409, 'This resin profile slot changed while loading. Refresh it before editing.', 'RESIN_PROFILE_SLOT_CHANGED');
       return { slot, profile: require('../slicing/resin-profiles').profileView(loaded), profileSha256: loaded.profileSha256 };
+    });
+  }
+
+  async inspectResinProfile(request = {}) {
+    if (!request || typeof request !== 'object' || Array.isArray(request) || ![Object.prototype, null].includes(Object.getPrototypeOf(request)) || Reflect.ownKeys(request).some(key => key !== 'profileSlotId') ||
+        (request.profileSlotId !== undefined && (typeof request.profileSlotId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(request.profileSlotId)))) throw error(400, 'Inspect a configured resin profile using only an optional slot ID.', 'RESIN_PROFILE_SLOT_INVALID');
+    const profileSlotId = request.profileSlotId;
+    this._assertReady();
+    const select = () => {
+      const settings = resinEngineConfiguration(this.state.settings.resinEngine || {}), slots = settings.slots || [];
+      let slot;
+      if (slots.length) {
+        slot = profileSlotId === undefined && slots.length === 1 ? slots[0] : slots.find(item => item.id === profileSlotId);
+        if (!slot) throw error(400, 'Choose a configured resin profile slot for this inspection.', 'RESIN_PROFILE_SLOT_REQUIRED');
+      } else if (profileSlotId !== undefined) throw error(400, 'The selected resin profile slot no longer exists.', 'RESIN_PROFILE_SLOT_REQUIRED');
+      const profilePath = slot?.profilePath || settings.profilePath;
+      if (!profilePath) throw error(400, 'Configure a resin profile before inspection.', 'RESIN_ENGINE_CONFIGURATION');
+      return { profilePath, ...(slot ? { slot: clone(slot) } : {}) };
+    };
+    const initial = select(), same = require('node:util').isDeepStrictEqual;
+    return this._withLocks([`resin:profile:${initial.slot?.id || 'legacy'}`], async () => {
+      let selected;
+      try { selected = select(); } catch { throw error(409, 'The resin profile selection changed. Inspect it again.', 'RESIN_PROFILE_SLOT_CHANGED'); }
+      if (!same(selected, initial)) throw error(409, 'The resin profile selection changed. Inspect it again.', 'RESIN_PROFILE_SLOT_CHANGED');
+      const loaded = await require('../slicing/resin-engine').loadProfile(selected.profilePath);
+      let latest;
+      try { latest = select(); } catch { throw error(409, 'The resin profile selection changed while loading. Inspect it again.', 'RESIN_PROFILE_SLOT_CHANGED'); }
+      if (!same(selected, latest)) throw error(409, 'The resin profile selection changed while loading. Inspect it again.', 'RESIN_PROFILE_SLOT_CHANGED');
+      return { profile: require('../slicing/resin-profiles').profileView(loaded), profileSha256: loaded.profileSha256, ...(selected.slot ? { profileSlot: { id: selected.slot.id, name: selected.slot.name } } : {}) };
     });
   }
 

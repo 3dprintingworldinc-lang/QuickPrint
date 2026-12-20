@@ -5,8 +5,8 @@ integration in the private `3dprintingworldinc-lang/printbylayr` repository. The
 reviewable source is [draft PR #15](https://github.com/3dprintingworldinc-lang/printbylayr/pull/15).
 The pushed portal branch is
 `codex/quickprint-production-api`, commit
-`e5c06d4d43fe2fec394451b42c656acb9e0194dd`, based on main commit
-`492e67198c4dc7f4161887877711456a4aed31cc`.
+`abca40f9318d28f74d50d2fa6d364996b571528c`, incorporating main commit
+`e7f7c3474a2fe2faa37f12eb560bd4de58aaefb2`.
 
 No portal migration or production deployment has been performed. The private
 portal checkout and local patch remain ignored workstation evidence under
@@ -19,7 +19,7 @@ repository and materialize the reviewed commit in a separate private directory:
 ```powershell
 git clone https://github.com/3dprintingworldinc-lang/printbylayr.git <private-checkout>
 git -C <private-checkout> fetch origin codex/quickprint-production-api
-git -C <private-checkout> switch --detach e5c06d4d43fe2fec394451b42c656acb9e0194dd
+git -C <private-checkout> switch --detach abca40f9318d28f74d50d2fa6d364996b571528c
 git -C <private-checkout> diff --check
 $env:QUICKPRINT_PORTAL_SOURCE = '<absolute-private-checkout>'
 node --test tests/layr-production-client.test.js tests/layr-production-flow.test.js tests/layr-cad-intake-flow.test.js tests/layr-plate-production-flow.test.js tests/layr-repair-production-flow.test.js
@@ -65,9 +65,20 @@ actual handlers; the portal records printed units while local QC stays zero.
 
 The private portal branch's `docs/PRODUCTION-API.md` contains the complete request
 and response contract, migration, dedicated token setup, qualification bindings and
-deployment review steps. Qualified engine/profile/printer/material bindings
+deployment review steps. Its
+[activation runbook](https://github.com/3dprintingworldinc-lang/printbylayr/blob/codex/quickprint-production-api/docs/QUICKPRINT-ACTIVATION.md)
+provides target-specific migration/deployment checks and rollback commands for
+review before live changes. Qualified engine/profile/printer/material bindings
 must be configured by the studio after physical validation. Capturing a slice
 or a clean software-analysis report does not establish that qualification.
+
+Current portal intake accepts up to ten model files per quote. Machine production
+supports one frozen source model, including the newer `files: [oneModel]` intake
+shape. Multi-model orders retain their manual studio workflow: their single
+quote quantity supplies no per-model counts or assembly meaning, and the current
+workflow ticket freezes only the first storage model. The machine API excludes
+these collections before pagination and rejects direct reads/writeback. It
+cannot issue a preparation receipt for only the first file of that order.
 
 Slice-receipt metadata accepts artifacts up to 512 MiB, including the locally
 validated 218,451,945-byte native GOO export. This stores only hashes and size

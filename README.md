@@ -102,6 +102,7 @@ are in [private draft PR #15](https://github.com/3dprintingworldinc-lang/printby
 and have not been deployed.
 
 See [resin integration and remaining work](docs/RESIN-AUTOMATION.md), the
+[HTTP automation sequence](docs/RESIN-HTTP-AUTOMATION.md),
 [qualified production steps](docs/RESIN-PRODUCTION.md),
 [headless engine guide](docs/HEADLESS-RESIN-ENGINE.md),
 [verified multi-copy plates](docs/RESIN-PLATES.md),

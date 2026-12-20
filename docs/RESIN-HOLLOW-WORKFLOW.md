@@ -55,6 +55,8 @@ recipe or slice request; they come from local Settings or the controlled engine.
 
 | Request | Body | Result |
 | --- | --- | --- |
+| `GET /api/resin/profile?profileSlotId=SLOT_ID` | No body; omit the query only for the sole named slot or legacy single profile | Current safe profile view and `profileSha256`, with selected slot ID/name when present; no local paths or native execution |
+| `GET /api/jobs/JOB_ID/resin/preparation` | No body or query | Current job status/time and current-process `preparation.active`, `queued`, `cancellationRequested` flags without waiting for job/engine locks, native execution or state changes; no durable request identity, so inactive after restart does not establish whether earlier work ran |
 | `POST /api/jobs/JOB_ID/resin/geometry/plan` | `{ "sizing": { "mode": "original" } }` | Sized geometry hash, sizing hash, dimensions and mesh audit |
 | `POST /api/jobs/JOB_ID/resin/geometry/source` | Same sizing choice | Exact sized STL attachment; `X-QuickPrint-Geometry-Sha256` and `X-QuickPrint-Sizing-Sha256` headers |
 | `POST /api/jobs/JOB_ID/resin/hollow/review` | `{ "hollow": REVIEW, "sizing": SIZING, "profileSlotId": "SLOT_ID" }` | Canonical review, current geometry/profile identity, `digitalValidationPending: true`, `printReady: false` |
